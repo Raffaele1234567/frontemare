@@ -16,7 +16,7 @@
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon-32.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;background:#262A35;overflow:hidden;overscroll-behavior:none;font-family:"Josefin Sans",sans-serif}
@@ -29,10 +29,24 @@
   #msg{display:none;max-width:300px;text-align:center;letter-spacing:.02em;text-transform:none;font-size:14px;line-height:1.5;color:#D9D1C4}
   #msg a{display:inline-block;margin-top:12px;padding:10px 16px;border-radius:10px;background:#8B6D52;color:#fff;text-decoration:none}
   @keyframes b{50%{transform:scale(.96);opacity:.85}}
+  /* guida all'installazione (solo se l'app è aperta nel browser e non dall'icona) */
+  #inst{position:fixed;left:0;right:0;bottom:0;z-index:10;display:none;background:#fff;color:#2B2724;border-radius:18px 18px 0 0;
+    box-shadow:0 -10px 30px rgba(0,0,0,.35);padding:18px 20px calc(18px + env(safe-area-inset-bottom));font:15px/1.45 -apple-system,system-ui,sans-serif}
+  #inst.on{display:block}
+  #inst h3{margin:0 0 8px;font-size:17px;color:#262A35}
+  #inst ol{margin:0 0 12px;padding-left:22px}
+  #inst li{margin:5px 0}
+  #inst svg{width:18px;height:18px;vertical-align:-3px;color:#0A7AFF}
+  #inst .row{display:flex;gap:10px}
+  #inst button{flex:1;height:44px;border-radius:11px;border:0;font-size:15px;font-weight:600}
+  #inst .ok{background:#8B6D52;color:#fff}
+  #inst .no{background:#F1ECE4;color:#262A35}
+  #inst .warn{background:#FFF6EC;border:1px solid #EBC9A8;border-radius:10px;padding:9px 11px;margin-bottom:10px;font-size:14px}
 </style>
 </head>
 <body>
 <iframe id="app" title="Frontemare Eventi" allow="clipboard-write"></iframe>
+<div id="inst" role="dialog" aria-label="Installa l'app"></div>
 <div id="splash"><img src="icon-512.png" alt=""><div>Frontemare</div><div id="msg"></div></div>
 <script>
 /* ===== CONFIGURAZIONE: incollare qui l'URL dell'app web (quello che finisce con /exec) ===== */
@@ -85,6 +99,52 @@ if (!/^https:\/\/script\.google\.com\//.test(APP_URL)) {
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ===== Guida all'installazione =====
+ * Compare solo quando la pagina è aperta nel browser (non dall'icona già installata).
+ * - iPhone/iPad: passi per "Aggiungi alla schermata Home" (funziona davvero solo da Safari);
+ * - Android/Chrome: pulsante "Installa" che apre la richiesta di installazione del telefono.
+ * "Più tardi" la nasconde per 7 giorni.
+ */
+(function () {
+  const ua = navigator.userAgent;
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Telegram|GSA\//.test(ua);      // browser interni di altre app
+  const otherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
+  const box = document.getElementById('inst');
+  const KEY = 'fm_inst_later';
+  let later = 0; try { later = Number(localStorage.getItem(KEY) || 0); } catch (e) {}
+  if (standalone || Date.now() < later) return;
+
+  const share = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>';
+  const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  function show(html, onOk, okText) {
+    box.innerHTML = html + '<div class="row"><button class="no" type="button">Più tardi</button>' + (onOk ? '<button class="ok" type="button">' + okText + '</button>' : '') + '</div>';
+    box.querySelector('.no').onclick = () => { try { localStorage.setItem(KEY, String(Date.now() + 7 * 86400000)); } catch (e) {} box.classList.remove('on'); };
+    if (onOk) box.querySelector('.ok').onclick = onOk;
+    box.classList.add('on');
+  }
+  function iosGuide() {
+    const warn = (inApp || otherBrowser)
+      ? '<div class="warn">Sei dentro un\'altra app o un altro browser: <b>apri questo indirizzo in Safari</b> (copia il link e incollalo in Safari), poi segui i passi.</div>' : '';
+    show('<h3>Installa Frontemare sull\'iPhone</h3>' + warn +
+      '<ol><li>Tocca ' + share + ' <b>Condividi</b> (se non lo vedi, tocca prima <b>···</b> in basso a destra).</li>' +
+      '<li>Scorri e tocca ' + plus + ' <b>Aggiungi alla schermata Home</b>.</li>' +
+      '<li>Lascia attivo <b>Apri come app web</b>, se compare, e tocca <b>Aggiungi</b>.</li>' +
+      '<li>Da ora apri l\'app solo dall\'icona sulla schermata Home.</li></ol>');
+  }
+  if (ios) { setTimeout(iosGuide, 2500); return; }
+
+  // Android / computer: il browser avvisa quando l'app è installabile
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    const prompt = e;
+    show('<h3>Installa Frontemare</h3><ol style="list-style:none;padding:0"><li>Aggiungi l\'app alla schermata Home: si apre a schermo intero, come un\'app normale.</li></ol>',
+      async () => { box.classList.remove('on'); prompt.prompt(); try { await prompt.userChoice; } catch (err) {} }, 'Installa');
+  });
+  window.addEventListener('appinstalled', () => box.classList.remove('on'));
+})();
 </script>
 </body>
 </html>
