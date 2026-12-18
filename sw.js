@@ -1,6 +1,6 @@
 // Service worker minimo: rende l'app installabile e tiene in cache il guscio (logo, icone).
 // I dati non passano di qui: arrivano sempre aggiornati da Google Apps Script.
-const CACHE = 'frontemare-v1';
+const CACHE = 'frontemare-v2'; // cambiare numero a ogni aggiornamento del guscio
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
